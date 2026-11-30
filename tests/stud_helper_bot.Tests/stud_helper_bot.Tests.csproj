@@ -18,4 +18,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\stud_helper_bot.Api\stud_helper_bot.Api.csproj" />
+  </ItemGroup>
+
 </Project>

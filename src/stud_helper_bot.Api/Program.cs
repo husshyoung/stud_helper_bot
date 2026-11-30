@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<BotMemoryStore>();
 builder.Services.AddScoped<ReferenceService>();
+builder.Services.AddSingleton<ContactSearchService>();
 
 var app = builder.Build();
 
@@ -25,5 +26,16 @@ app.MapGet("/api/categories/{categoryId:int}/info", (int categoryId, ReferenceSe
     _ => Results.Problem("Невідома помилка сервера.")
   };
 });
+app.MapGet("/api/contacts", (string? keyword, ContactSearchService searchService) =>
+{
+  var result = searchService.Search(keyword);
 
+  return result.StatusCode switch
+  {
+    200 => Results.Ok(result.Data),
+    400 => Results.BadRequest(result.Error),
+    404 => Results.NotFound(result.Error),
+    _ => Results.StatusCode(result.StatusCode)
+  };
+});
 app.Run();
