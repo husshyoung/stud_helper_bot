@@ -1,41 +1,29 @@
+using stud_helper_bot.Api.Services;
+using stud_helper_bot.Api.Storage;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddSingleton<BotMemoryStore>();
+builder.Services.AddScoped<ReferenceService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+app.MapGet("/api/categories", (ReferenceService service) =>
 {
-    app.MapOpenApi();
-}
+  return Results.Ok(service.GetCategories());
+});
 
-app.UseHttpsRedirection();
-
-var summaries = new[]
+app.MapGet("/api/categories/{categoryId:int}/info", (int categoryId, ReferenceService service) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+  var (items, error, statusCode) = service.GetCategoryInfo(categoryId);
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+  return statusCode switch
+  {
+    StatusCodes.Status200OK => Results.Ok(items),
+    StatusCodes.Status400BadRequest => Results.BadRequest(error),
+    StatusCodes.Status404NotFound => Results.NotFound(error),
+    _ => Results.Problem("Невідома помилка сервера.")
+  };
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
