@@ -12,6 +12,8 @@ while (true)
     Console.WriteLine("\nstud_helper_bot (v1.0.0)");
     Console.WriteLine("1. Переглянути довідкову інформацію (UC-01)");
     Console.WriteLine("2. Пошук контактів за ключовим словом (UC-02)");
+    Console.WriteLine("3. Надіслати запитання адміністратору (UC-03)");
+    Console.WriteLine("4. Переглянути надіслані запитання (UC-03)");
     Console.WriteLine("0. Вихід");
     Console.Write("Оберіть дію: ");
 
@@ -25,6 +27,14 @@ while (true)
     else if (choice == "2")
     {
         await SearchContactsAsync(http);
+    }
+    else if (choice == "3")
+    {
+        await SubmitQuestionAsync(http);
+    }
+    else if (choice == "4")
+    {
+        await ShowQuestionsAsync(http);
     }
     else
     {
@@ -119,6 +129,76 @@ static async Task SearchContactsAsync(HttpClient httpClient)
     }
 }
 
+static async Task SubmitQuestionAsync(HttpClient httpClient)
+{
+    try
+    {
+        Console.Write("Введіть ваш Telegram ID (ціле число): ");
+        if (!long.TryParse(Console.ReadLine(), out var studentTelegramId))
+        {
+            Console.WriteLine("Помилка: Telegram ID має бути цілим числом.");
+            return;
+        }
+
+        Console.Write("Введіть текст запитання адміністратору: ");
+        var text = Console.ReadLine() ?? string.Empty;
+
+        var payload = new CreateQuestionRequestDto(studentTelegramId, text);
+        var response = await httpClient.PostAsJsonAsync("/api/questions", payload);
+        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        if (response.IsSuccessStatusCode)
+        {
+            var created = await response.Content.ReadFromJsonAsync<QuestionDto>(jsonOptions);
+            Console.WriteLine("\nЗапитання успішно надіслано адміністратору:");
+            Console.WriteLine($"  ID:         {created?.Id}");
+            Console.WriteLine($"  TelegramID: {created?.StudentTelegramId}");
+            Console.WriteLine($"  Текст:      {created?.Text}");
+            Console.WriteLine($"  Створено:   {created?.CreatedAt:yyyy-MM-dd HH:mm:ss} UTC");
+        }
+        else
+        {
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
+            Console.WriteLine($"\n[Відмова {(int)response.StatusCode}] {error?.Code}: {error?.Message}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
+static async Task ShowQuestionsAsync(HttpClient httpClient)
+{
+    try
+    {
+        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var questions = await httpClient.GetFromJsonAsync<List<QuestionDto>>("/api/questions", jsonOptions) ?? [];
+
+        Console.WriteLine($"\nНадісланих запитань у пам'яті сервера: {questions.Count}");
+        Console.WriteLine(new string('-', 50));
+
+        if (questions.Count == 0)
+        {
+            Console.WriteLine("Список запитань наразі порожній.");
+            return;
+        }
+
+        foreach (var q in questions)
+        {
+            Console.WriteLine($"#{q.Id} | StudentTelegramId: {q.StudentTelegramId} | {q.CreatedAt:yyyy-MM-dd HH:mm:ss} UTC");
+            Console.WriteLine($"Текст: {q.Text}");
+            Console.WriteLine(new string('-', 50));
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
 record CategoryDto(int Id, string Title);
 record ReferenceInfoDto(int Id, int CategoryId, string Title, string Content, string SourceUrl, string Keywords, DateTime UpdatedAt);
+record CreateQuestionRequestDto(long StudentTelegramId, string Text);
+record QuestionDto(int Id, long StudentTelegramId, string Text, DateTime CreatedAt);
 record ApiErrorDto(string Code, string Message);
