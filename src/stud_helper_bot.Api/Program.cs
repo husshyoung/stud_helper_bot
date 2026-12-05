@@ -5,9 +5,11 @@ using stud_helper_bot.Api.Storage;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<BotMemoryStore>();
+builder.Services.AddSingleton<IReferenceRepository>(sp => sp.GetRequiredService<BotMemoryStore>());
+builder.Services.AddSingleton<IQuestionRepository>(sp => sp.GetRequiredService<BotMemoryStore>());
 builder.Services.AddScoped<ReferenceService>();
-builder.Services.AddSingleton<ContactSearchService>();
-builder.Services.AddSingleton<QuestionService>();
+builder.Services.AddScoped<ContactSearchService>();
+builder.Services.AddScoped<QuestionService>();
 
 var app = builder.Build();
 

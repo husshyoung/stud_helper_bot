@@ -2,7 +2,7 @@
 
 namespace stud_helper_bot.Api.Storage;
 
-public class BotMemoryStore
+public class BotMemoryStore : IReferenceRepository, IQuestionRepository
 {
   public object SyncRoot { get; } = new();
 
@@ -47,4 +47,92 @@ public class BotMemoryStore
   ];
 
   public List<Question> Questions { get; } = [];
+
+  public IReadOnlyList<Category> GetCategories()
+  {
+    lock (SyncRoot)
+    {
+      return Categories.ToList();
+    }
+  }
+
+  public bool CategoryExists(int categoryId)
+  {
+    lock (SyncRoot)
+    {
+      return Categories.Any(c => c.Id == categoryId);
+    }
+  }
+
+  public IReadOnlyList<ReferenceInfo> GetReferenceInfosByCategoryId(int categoryId)
+  {
+    lock (SyncRoot)
+    {
+      return ReferenceInfos
+          .Where(r => r.CategoryId == categoryId)
+          .ToList();
+    }
+  }
+
+  public IReadOnlyList<ReferenceInfo> SearchReferenceInfos(string keyword)
+  {
+    lock (SyncRoot)
+    {
+      return ReferenceInfos
+          .Where(info =>
+              ContainsIgnoreCase(info.Title, keyword) ||
+              ContainsIgnoreCase(info.Content, keyword) ||
+              ContainsIgnoreCase(info.Keywords, keyword))
+          .ToList();
+    }
+  }
+
+  public bool ExistsDuplicate(long studentTelegramId, string normalizedText)
+  {
+    lock (SyncRoot)
+    {
+      return Questions.Any(q =>
+          q.StudentTelegramId == studentTelegramId &&
+          string.Equals(q.Text.Trim(), normalizedText, StringComparison.OrdinalIgnoreCase));
+    }
+  }
+
+  public Question Add(Question question)
+  {
+    lock (SyncRoot)
+    {
+      if (question.Id == 0)
+      {
+        question.Id = Questions.Count == 0 ? 1 : Questions.Max(q => q.Id) + 1;
+      }
+
+      Questions.Add(question);
+      return question;
+    }
+  }
+
+  public IReadOnlyList<Question> GetAll()
+  {
+    lock (SyncRoot)
+    {
+      return Questions.ToList();
+    }
+  }
+
+  public IReadOnlyList<Question> GetByStudentTelegramId(long studentTelegramId)
+  {
+    lock (SyncRoot)
+    {
+      return Questions
+          .Where(q => q.StudentTelegramId == studentTelegramId)
+          .OrderByDescending(q => q.CreatedAt)
+          .ToList();
+    }
+  }
+
+  private static bool ContainsIgnoreCase(string? source, string value)
+  {
+    return !string.IsNullOrEmpty(source) &&
+           source.Contains(value, StringComparison.OrdinalIgnoreCase);
+  }
 }
