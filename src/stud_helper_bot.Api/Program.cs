@@ -1,17 +1,27 @@
+using Microsoft.EntityFrameworkCore;
+using stud_helper_bot.Api.Data;
 using stud_helper_bot.Api.Models;
 using stud_helper_bot.Api.Services;
 using stud_helper_bot.Api.Storage;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddSingleton<BotMemoryStore>();
-builder.Services.AddSingleton<IReferenceRepository>(sp => sp.GetRequiredService<BotMemoryStore>());
-builder.Services.AddSingleton<IQuestionRepository>(sp => sp.GetRequiredService<BotMemoryStore>());
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(DbPathHelper.GetConnectionString()));
+
+builder.Services.AddScoped<IReferenceRepository, SqliteReferenceRepository>();
+builder.Services.AddScoped<IQuestionRepository, SqliteQuestionRepository>();
 builder.Services.AddScoped<ReferenceService>();
 builder.Services.AddScoped<ContactSearchService>();
 builder.Services.AddScoped<QuestionService>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    DbInitializer.Initialize(dbContext);
+}
 
 app.MapGet("/api/categories", (ReferenceService service) =>
 {
