@@ -62,4 +62,16 @@ app.MapGet("/api/questions", (QuestionService service) =>
     return Results.Ok(service.GetAll());
 });
 
+app.MapGet("/api/students/{studentTelegramId:long}/questions", (long studentTelegramId, QuestionService service) =>
+{
+    var result = service.GetByStudentTelegramId(studentTelegramId);
+
+    return result.StatusCode switch
+    {
+        StatusCodes.Status200OK => Results.Ok(result.Items),
+        StatusCodes.Status400BadRequest => Results.BadRequest(result.Error),
+        _ => Results.StatusCode(result.StatusCode)
+    };
+});
+
 app.Run();

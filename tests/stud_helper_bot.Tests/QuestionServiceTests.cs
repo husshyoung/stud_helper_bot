@@ -66,4 +66,51 @@ public class QuestionServiceTests
         var actualAfterDuplicate = store.Questions.Select(q => (q.Id, q.StudentTelegramId, q.Text)).ToList();
         Assert.Equal(snapshotAfterFirst, actualAfterDuplicate);
     }
+
+    [Fact]
+    public void GetByStudentTelegramId_InvalidId_Returns400()
+    {
+        var store = new BotMemoryStore();
+        var service = new QuestionService(store);
+
+        var result = service.GetByStudentTelegramId(0);
+
+        Assert.False(result.Success);
+        Assert.Equal(400, result.StatusCode);
+        Assert.Null(result.Items);
+        Assert.Equal("invalid_student_id", result.Error?.Code);
+    }
+
+    [Fact]
+    public void GetByStudentTelegramId_NoQuestionsForStudent_Returns200WithEmptyList()
+    {
+        var store = new BotMemoryStore();
+        var service = new QuestionService(store);
+
+        var result = service.GetByStudentTelegramId(999888777);
+
+        Assert.True(result.Success);
+        Assert.Equal(200, result.StatusCode);
+        Assert.NotNull(result.Items);
+        Assert.Empty(result.Items);
+    }
+
+    [Fact]
+    public void GetByStudentTelegramId_ExistingQuestions_ReturnsOnlyMatchingStudentQuestions()
+    {
+        var store = new BotMemoryStore();
+        var service = new QuestionService(store);
+
+        service.Create(new CreateQuestionRequest(100200300, "Коли починається поселення в гуртожиток?"));
+        service.Create(new CreateQuestionRequest(555666777, "Де знайти реквізити для оплати?"));
+        service.Create(new CreateQuestionRequest(100200300, "Чи потрібен студентський квиток для входу?"));
+
+        var result = service.GetByStudentTelegramId(100200300);
+
+        Assert.True(result.Success);
+        Assert.Equal(200, result.StatusCode);
+        Assert.NotNull(result.Items);
+        Assert.Equal(2, result.Items.Count);
+        Assert.All(result.Items, q => Assert.Equal(100200300, q.StudentTelegramId));
+    }
 }

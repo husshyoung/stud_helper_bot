@@ -9,6 +9,12 @@ public record QuestionResult(
     Question? Data,
     ApiError? Error);
 
+public record StudentQuestionsResult(
+    bool Success,
+    int StatusCode,
+    IReadOnlyList<Question>? Items,
+    ApiError? Error);
+        
 public class QuestionService(IQuestionRepository repository)
 {
   public QuestionResult Create(CreateQuestionRequest? request)
@@ -69,5 +75,24 @@ public class QuestionService(IQuestionRepository repository)
   public IReadOnlyList<Question> GetAll()
   {
     return repository.GetAll();
+  }
+
+  public StudentQuestionsResult GetByStudentTelegramId(long studentTelegramId)
+  {
+    if (studentTelegramId <= 0) 
+    {
+      return new StudentQuestionsResult(
+          false,
+          StatusCodes.Status400BadRequest,
+          null,
+          new ApiError("invalid_student_id", "Некоректний Telegram ID студента. Значення має бути більшим за 0."));
+     }
+        
+    var questions = repository.GetByStudentTelegramId(studentTelegramId);
+    return new StudentQuestionsResult(
+        true,
+        StatusCodes.Status200OK,
+        questions,
+        null);
   }
 }

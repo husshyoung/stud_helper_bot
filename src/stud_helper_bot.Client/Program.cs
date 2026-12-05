@@ -14,6 +14,7 @@ while (true)
     Console.WriteLine("2. Пошук контактів за ключовим словом (UC-02)");
     Console.WriteLine("3. Надіслати запитання адміністратору (UC-03)");
     Console.WriteLine("4. Переглянути надіслані запитання (UC-03)");
+    Console.WriteLine("5. Переглянути мої запитання за Telegram ID (S1)");
     Console.WriteLine("0. Вихід");
     Console.Write("Оберіть дію: ");
 
@@ -35,6 +36,10 @@ while (true)
     else if (choice == "4")
     {
         await ShowQuestionsAsync(http);
+    }
+    else if (choice == "5")
+    {
+        await ShowStudentQuestionsAsync(http);
     }
     else
     {
@@ -189,6 +194,51 @@ static async Task ShowQuestionsAsync(HttpClient httpClient)
             Console.WriteLine($"#{q.Id} | StudentTelegramId: {q.StudentTelegramId} | {q.CreatedAt:yyyy-MM-dd HH:mm:ss} UTC");
             Console.WriteLine($"Текст: {q.Text}");
             Console.WriteLine(new string('-', 50));
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
+static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
+{
+    try
+    {
+        Console.Write("Введіть ваш Telegram ID (ціле число): ");
+        if (!long.TryParse(Console.ReadLine(), out var studentTelegramId))
+        {
+            Console.WriteLine("Помилка: Telegram ID має бути цілим числом.");
+            return;
+        }
+
+        var response = await httpClient.GetAsync($"/api/students/{studentTelegramId}/questions");
+        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        if (response.IsSuccessStatusCode)
+        {
+            var questions = await response.Content.ReadFromJsonAsync<List<QuestionDto>>(jsonOptions) ?? [];
+            Console.WriteLine($"\nЗнайдено запитань для студента {studentTelegramId}: {questions.Count}");
+            Console.WriteLine(new string('-', 50));
+
+            if (questions.Count == 0)
+            {
+                Console.WriteLine("Для цього Telegram ID запитань ще немає.");
+                return;
+            }
+
+            foreach (var q in questions)
+            {
+                Console.WriteLine($"#{q.Id} | {q.CreatedAt:yyyy-MM-dd HH:mm:ss} UTC");
+                Console.WriteLine($"Текст: {q.Text}");
+                Console.WriteLine(new string('-', 50));
+            }
+        }
+        else
+        {
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
+            Console.WriteLine($"\n[Помилка {(int)response.StatusCode}] {error?.Code}: {error?.Message}");
         }
     }
     catch (Exception ex)
