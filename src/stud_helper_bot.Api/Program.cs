@@ -14,6 +14,7 @@ builder.Services.AddScoped<IQuestionRepository, SqliteQuestionRepository>();
 builder.Services.AddScoped<ReferenceService>();
 builder.Services.AddScoped<ContactSearchService>();
 builder.Services.AddScoped<QuestionService>();
+builder.Services.AddScoped<ICategoryPublishingService, CategoryPublishingService>();
 
 var app = builder.Build();
 
