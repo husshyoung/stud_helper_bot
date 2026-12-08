@@ -38,10 +38,10 @@ public class AppDbContext : DbContext
       entity.Property(r => r.Keywords)
             .HasMaxLength(500);
 
-      entity.HasOne<Category>()
-            .WithMany()
-            .HasForeignKey(r => r.CategoryId)
-            .OnDelete(DeleteBehavior.Cascade);
+      entity.HasOne(r => r.Category)
+      .WithMany(c => c.ReferenceInfos)
+      .HasForeignKey(r => r.CategoryId)
+      .OnDelete(DeleteBehavior.Cascade);
     });
 
     modelBuilder.Entity<Question>(entity =>
