@@ -15,6 +15,7 @@ while (true)
     Console.WriteLine("3. Надіслати запитання адміністратору (UC-03)");
     Console.WriteLine("4. Переглянути надіслані запитання (UC-03)");
     Console.WriteLine("5. Переглянути мої запитання за Telegram ID (S1)");
+    Console.WriteLine("6. Створити категорію та довідковий запис (S2)");
     Console.WriteLine("0. Вихід");
     Console.Write("Оберіть дію: ");
 
@@ -40,6 +41,10 @@ while (true)
     else if (choice == "5")
     {
         await ShowStudentQuestionsAsync(http);
+    }
+    else if (choice == "6")
+    {
+        await PublishCategoryWithReferenceAsync(http);
     }
     else
     {
@@ -247,8 +252,66 @@ static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
     }
 }
 
+static async Task PublishCategoryWithReferenceAsync(HttpClient httpClient)
+{
+    try
+    {
+        Console.Write("Введіть ваш Telegram ID (ціле число): ");
+        if (!long.TryParse(Console.ReadLine(), out var authorTelegramId) || authorTelegramId <= 0)
+        {
+            Console.WriteLine("Помилка: Telegram ID має бути додатним цілим числом.");
+            return;
+        }
+
+        Console.Write("Введіть назву нової категорії (мін. 3 символи): ");
+        var categoryTitle = Console.ReadLine() ?? string.Empty;
+
+        Console.Write("Введіть заголовок довідкового запису: ");
+        var referenceTitle = Console.ReadLine() ?? string.Empty;
+
+        Console.Write("Введіть текст довідки (від 15 символів — без попередження): ");
+        var content = Console.ReadLine() ?? string.Empty;
+
+        var payload = new PublishCategoryRequestDto(
+            categoryTitle,
+            referenceTitle,
+            content,
+            authorTelegramId);
+
+        var response = await httpClient.PostAsJsonAsync("/api/categories/publish", payload);
+        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+
+        if (response.IsSuccessStatusCode)
+        {
+            var result = await response.Content.ReadFromJsonAsync<PublishCategoryResultDto>(jsonOptions);
+            Console.WriteLine();
+            if (result?.Message.StartsWith("Збережено з попередженням", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                Console.WriteLine($"[ПОПЕРЕДЖЕННЯ] {result.Message}");
+            }
+            else
+            {
+                Console.WriteLine($"[УСПІХ] {result?.Message}");
+            }
+            Console.WriteLine($"  CategoryId:      {result?.CategoryId}");
+            Console.WriteLine($"  ReferenceInfoId: {result?.ReferenceInfoId}");
+        }
+        else
+        {
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
+            Console.WriteLine($"\n[ВІДМОВА {(int)response.StatusCode}] {error?.Message ?? "Операцію відхилено."}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
 record CategoryDto(int Id, string Title);
 record ReferenceInfoDto(int Id, int CategoryId, string Title, string Content, string SourceUrl, string Keywords, DateTime UpdatedAt);
 record CreateQuestionRequestDto(long StudentTelegramId, string Text);
 record QuestionDto(int Id, long StudentTelegramId, string Text, DateTime CreatedAt);
 record ApiErrorDto(string Code, string Message);
+record PublishCategoryRequestDto(string CategoryTitle, string ReferenceTitle, string Content, long AuthorTelegramId);
+record PublishCategoryResultDto(bool IsSuccess, string Message, int? CategoryId, int? ReferenceInfoId);

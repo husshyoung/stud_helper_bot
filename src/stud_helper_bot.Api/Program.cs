@@ -85,4 +85,24 @@ app.MapGet("/api/students/{studentTelegramId:long}/questions", (long studentTele
     };
 });
 
+app.MapPost("/api/categories/publish", async (
+    PublishCategoryRequest request,
+    ICategoryPublishingService publishingService,
+    CancellationToken cancellationToken) =>
+{
+    var result = await publishingService.CreateCategoryWithReferenceAsync(
+        request.CategoryTitle,
+        request.ReferenceTitle,
+        request.Content,
+        request.AuthorTelegramId,
+        cancellationToken);
+
+    if (!result.IsSuccess)
+    {
+        return Results.BadRequest(new ApiError("publish_rejected", result.Message));
+    }
+
+    return Results.Created($"/api/categories/{result.CategoryId}/info", result);
+});
+
 app.Run();
