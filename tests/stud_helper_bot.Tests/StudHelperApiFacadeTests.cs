@@ -129,4 +129,36 @@ public class StudHelperApiFacadeTests
         Assert.False(result.IsSuccess);
         Assert.Equal(400, result.StatusCode);
     }
+
+    [Fact]
+    public async Task SearchContactsAsync_WithSurroundingSpacesAndUpperCase_PreservesEncodedKeywordAndParsesResponse()
+    {
+        // Підготовка: FakeHttpHandler виступає як stub (повертає фіксовану відповідь) і spy (запам'ятовує запит)
+        var expected = new[]
+        {
+        new ReferenceInfoDto(
+            Id: 10,
+            CategoryId: 2,
+            Title: "Поселення в гуртожиток",
+            Content: "Інформація щодо поселення студентів у гуртожиток.",
+            SourceUrl: "https://example.com/dorm",
+            Keywords: "гуртожиток, поселення",
+            UpdatedAt: DateTime.UtcNow)
+    };
+        var handler = new FakeHttpHandler(HttpStatusCode.OK, expected);
+        var facade = CreateFacade(handler);
+
+        // Дія
+        var result = await facade.SearchContactsAsync("  ГУРТОЖИТОК  ");
+
+        // Перевірка контракту запиту та десеріалізації відповіді
+        Assert.NotNull(handler.LastRequest);
+        Assert.Equal(HttpMethod.Get, handler.LastRequest!.Method);
+        Assert.Equal("/api/contacts", handler.LastRequest.RequestUri!.AbsolutePath);
+        Assert.Contains("keyword=%20%20%D0%93%D0%A3%D0%A0%D0%A2%D0%9E%D0%96%D0%98%D0%A2%D0%9E%D0%9A%20%20", handler.LastRequest.RequestUri.Query);
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(result.Data);
+        Assert.Single(result.Data!);
+        Assert.Equal("Поселення в гуртожиток", result.Data![0].Title);
+    }
 }
