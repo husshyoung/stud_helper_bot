@@ -39,7 +39,13 @@ public class SqliteReferenceRepository : IReferenceRepository
 
     public IReadOnlyList<ReferenceInfo> SearchReferenceInfos(string keyword)
     {
-        var normalized = keyword.Trim();
+
+    if (string.IsNullOrWhiteSpace(keyword))
+    {
+      return Array.Empty<ReferenceInfo>();
+    }
+
+    var normalized = keyword.Trim();
 
         return _context.ReferenceInfos
             .AsNoTracking()
