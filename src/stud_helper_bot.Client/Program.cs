@@ -1,6 +1,8 @@
 ﻿using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using stud_helper_bot.Client.Models;
+
 
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
@@ -307,11 +309,3 @@ static async Task PublishCategoryWithReferenceAsync(HttpClient httpClient)
         Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
     }
 }
-
-record CategoryDto(int Id, string Title);
-record ReferenceInfoDto(int Id, int CategoryId, string Title, string Content, string SourceUrl, string Keywords, DateTime UpdatedAt);
-record CreateQuestionRequestDto(long StudentTelegramId, string Text);
-record QuestionDto(int Id, long StudentTelegramId, string Text, DateTime CreatedAt);
-record ApiErrorDto(string Code, string Message);
-record PublishCategoryRequestDto(string CategoryTitle, string ReferenceTitle, string Content, long AuthorTelegramId);
-record PublishCategoryResultDto(bool IsSuccess, string Message, int? CategoryId, int? ReferenceInfoId);
