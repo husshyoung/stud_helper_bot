@@ -1,13 +1,12 @@
-﻿using System.Net.Http.Json;
-using System.Text;
-using System.Text.Json;
+﻿using System.Text;
 using stud_helper_bot.Client.Models;
-
+using stud_helper_bot.Client.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
 using var http = new HttpClient { BaseAddress = new Uri("http://localhost:5000") };
+IStudHelperApiFacade api = new StudHelperApiFacade(http);
 
 while (true)
 {
@@ -18,6 +17,7 @@ while (true)
     Console.WriteLine("4. Переглянути надіслані запитання (UC-03)");
     Console.WriteLine("5. Переглянути мої запитання за Telegram ID (S1)");
     Console.WriteLine("6. Створити категорію та довідковий запис (S2)");
+    Console.WriteLine("7. Переглянути всі довідкові категорії (S3)");
     Console.WriteLine("0. Вихід");
     Console.Write("Оберіть дію: ");
 
@@ -26,27 +26,31 @@ while (true)
 
     if (choice == "1")
     {
-        await ShowReferenceInfoAsync(http);
+        await ShowReferenceInfoAsync(api);
     }
     else if (choice == "2")
     {
-        await SearchContactsAsync(http);
+        await SearchContactsAsync(api);
     }
     else if (choice == "3")
     {
-        await SubmitQuestionAsync(http);
+        await SubmitQuestionAsync(api);
     }
     else if (choice == "4")
     {
-        await ShowQuestionsAsync(http);
+        await ShowQuestionsAsync(api);
     }
     else if (choice == "5")
     {
-        await ShowStudentQuestionsAsync(http);
+        await ShowStudentQuestionsAsync(api);
     }
     else if (choice == "6")
     {
-        await PublishCategoryWithReferenceAsync(http);
+        await PublishCategoryWithReferenceAsync(api);
+    }
+    else if (choice == "7")
+    {
+        await ShowAllCategoriesAsync(api);
     }
     else
     {
@@ -54,12 +58,12 @@ while (true)
     }
 }
 
-static async Task ShowReferenceInfoAsync(HttpClient http)
+static async Task ShowReferenceInfoAsync(IStudHelperApiFacade api)
 {
     try
     {
-        var categories = await http.GetFromJsonAsync<List<CategoryDto>>("/api/categories");
-        if (categories is not null && categories.Count > 0)
+        var categories = await api.GetCategoriesAsync();
+        if (categories.Count > 0)
         {
             Console.WriteLine("\nДоступні категорії:");
             foreach (var c in categories)
@@ -73,10 +77,10 @@ static async Task ShowReferenceInfoAsync(HttpClient http)
             return;
         }
 
-        var response = await http.GetAsync($"/api/categories/{categoryId}/info");
-        if (response.IsSuccessStatusCode)
+        var response = await api.GetCategoryInfoAsync(categoryId);
+        if (response.IsSuccess)
         {
-            var items = await response.Content.ReadFromJsonAsync<List<ReferenceInfoDto>>() ?? [];
+            var items = response.Data ?? [];
             Console.WriteLine("\nДовідкова інформація");
             foreach (var item in items)
             {
@@ -89,8 +93,7 @@ static async Task ShowReferenceInfoAsync(HttpClient http)
         }
         else
         {
-            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>();
-            Console.WriteLine($"\nВідмова сервера ({(int)response.StatusCode}): {error?.Message ?? "Помилка запиту"}");
+            Console.WriteLine($"\nВідмова сервера ({response.StatusCode}): {response.Error?.Message ?? "Помилка запиту"}");
         }
     }
     catch (Exception ex)
@@ -99,21 +102,18 @@ static async Task ShowReferenceInfoAsync(HttpClient http)
     }
 }
 
-static async Task SearchContactsAsync(HttpClient httpClient)
+static async Task SearchContactsAsync(IStudHelperApiFacade api)
 {
     try
     {
         Console.Write("Введіть ключове слово для пошуку (наприклад, деканат, комендант, оплата): ");
         var keyword = Console.ReadLine() ?? string.Empty;
 
-        var url = $"/api/contacts?keyword={Uri.EscapeDataString(keyword)}";
-        var response = await httpClient.GetAsync(url);
+        var response = await api.SearchContactsAsync(keyword);
 
-        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-
-        if (response.IsSuccessStatusCode)
+        if (response.IsSuccess)
         {
-            var contacts = await response.Content.ReadFromJsonAsync<List<ReferenceInfoDto>>(jsonOptions);
+            var contacts = response.Data;
             Console.WriteLine($"\nЗнайдено записів: {contacts?.Count ?? 0}");
             Console.WriteLine(new string('-', 50));
 
@@ -131,8 +131,7 @@ static async Task SearchContactsAsync(HttpClient httpClient)
         }
         else
         {
-            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
-            Console.WriteLine($"\n[Помилка {(int)response.StatusCode}] {error?.Code}: {error?.Message}\n");
+            Console.WriteLine($"\n[Помилка {response.StatusCode}] {response.Error?.Code}: {response.Error?.Message}\n");
         }
     }
     catch (Exception ex)
@@ -141,7 +140,7 @@ static async Task SearchContactsAsync(HttpClient httpClient)
     }
 }
 
-static async Task SubmitQuestionAsync(HttpClient httpClient)
+static async Task SubmitQuestionAsync(IStudHelperApiFacade api)
 {
     try
     {
@@ -156,12 +155,11 @@ static async Task SubmitQuestionAsync(HttpClient httpClient)
         var text = Console.ReadLine() ?? string.Empty;
 
         var payload = new CreateQuestionRequestDto(studentTelegramId, text);
-        var response = await httpClient.PostAsJsonAsync("/api/questions", payload);
-        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var response = await api.CreateQuestionAsync(payload);
 
-        if (response.IsSuccessStatusCode)
+        if (response.IsSuccess)
         {
-            var created = await response.Content.ReadFromJsonAsync<QuestionDto>(jsonOptions);
+            var created = response.Data;
             Console.WriteLine("\nЗапитання успішно надіслано адміністратору:");
             Console.WriteLine($"  ID:         {created?.Id}");
             Console.WriteLine($"  TelegramID: {created?.StudentTelegramId}");
@@ -170,8 +168,7 @@ static async Task SubmitQuestionAsync(HttpClient httpClient)
         }
         else
         {
-            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
-            Console.WriteLine($"\n[Відмова {(int)response.StatusCode}] {error?.Code}: {error?.Message}");
+            Console.WriteLine($"\n[Відмова {response.StatusCode}] {response.Error?.Code}: {response.Error?.Message}");
         }
     }
     catch (Exception ex)
@@ -180,12 +177,11 @@ static async Task SubmitQuestionAsync(HttpClient httpClient)
     }
 }
 
-static async Task ShowQuestionsAsync(HttpClient httpClient)
+static async Task ShowQuestionsAsync(IStudHelperApiFacade api)
 {
     try
     {
-        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-        var questions = await httpClient.GetFromJsonAsync<List<QuestionDto>>("/api/questions", jsonOptions) ?? [];
+        var questions = await api.GetAllQuestionsAsync();
 
         Console.WriteLine($"\nНадісланих запитань у пам'яті сервера: {questions.Count}");
         Console.WriteLine(new string('-', 50));
@@ -209,7 +205,7 @@ static async Task ShowQuestionsAsync(HttpClient httpClient)
     }
 }
 
-static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
+static async Task ShowStudentQuestionsAsync(IStudHelperApiFacade api)
 {
     try
     {
@@ -220,12 +216,11 @@ static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
             return;
         }
 
-        var response = await httpClient.GetAsync($"/api/students/{studentTelegramId}/questions");
-        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var response = await api.GetStudentQuestionsAsync(studentTelegramId);
 
-        if (response.IsSuccessStatusCode)
+        if (response.IsSuccess)
         {
-            var questions = await response.Content.ReadFromJsonAsync<List<QuestionDto>>(jsonOptions) ?? [];
+            var questions = response.Data ?? [];
             Console.WriteLine($"\nЗнайдено запитань для студента {studentTelegramId}: {questions.Count}");
             Console.WriteLine(new string('-', 50));
 
@@ -244,8 +239,7 @@ static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
         }
         else
         {
-            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
-            Console.WriteLine($"\n[Помилка {(int)response.StatusCode}] {error?.Code}: {error?.Message}");
+            Console.WriteLine($"\n[Помилка {response.StatusCode}] {response.Error?.Code}: {response.Error?.Message}");
         }
     }
     catch (Exception ex)
@@ -254,7 +248,7 @@ static async Task ShowStudentQuestionsAsync(HttpClient httpClient)
     }
 }
 
-static async Task PublishCategoryWithReferenceAsync(HttpClient httpClient)
+static async Task PublishCategoryWithReferenceAsync(IStudHelperApiFacade api)
 {
     try
     {
@@ -280,12 +274,11 @@ static async Task PublishCategoryWithReferenceAsync(HttpClient httpClient)
             content,
             authorTelegramId);
 
-        var response = await httpClient.PostAsJsonAsync("/api/categories/publish", payload);
-        var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        var response = await api.PublishCategoryAsync(payload);
 
-        if (response.IsSuccessStatusCode)
+        if (response.IsSuccess)
         {
-            var result = await response.Content.ReadFromJsonAsync<PublishCategoryResultDto>(jsonOptions);
+            var result = response.Data;
             Console.WriteLine();
             if (result?.Message.StartsWith("Збережено з попередженням", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -300,8 +293,42 @@ static async Task PublishCategoryWithReferenceAsync(HttpClient httpClient)
         }
         else
         {
-            var error = await response.Content.ReadFromJsonAsync<ApiErrorDto>(jsonOptions);
-            Console.WriteLine($"\n[ВІДМОВА {(int)response.StatusCode}] {error?.Message ?? "Операцію відхилено."}");
+            Console.WriteLine($"\n[ВІДМОВА {response.StatusCode}] {response.Error?.Message ?? "Операцію відхилено."}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
+static async Task ShowAllCategoriesAsync(IStudHelperApiFacade api)
+{
+    try
+    {
+        var response = await api.GetAllCategoriesAsync();
+
+        if (response.IsSuccess)
+        {
+            var categories = response.Data ?? [];
+            Console.WriteLine($"\nУсього категорій у довіднику: {categories.Count}");
+            Console.WriteLine(new string('-', 50));
+
+            if (categories.Count == 0)
+            {
+                Console.WriteLine("Список категорій порожній.");
+                return;
+            }
+
+            foreach (var category in categories)
+            {
+                Console.WriteLine($"  #{category.Id} — {category.Title}");
+            }
+            Console.WriteLine(new string('-', 50));
+        }
+        else
+        {
+            Console.WriteLine($"\n[Помилка {response.StatusCode}] {response.Error?.Code ?? "API_ERROR"}: {response.Error?.Message ?? "Не вдалося отримати список категорій."}");
         }
     }
     catch (Exception ex)
