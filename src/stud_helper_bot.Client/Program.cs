@@ -17,6 +17,7 @@ while (true)
     Console.WriteLine("4. Переглянути надіслані запитання (UC-03)");
     Console.WriteLine("5. Переглянути мої запитання за Telegram ID (S1)");
     Console.WriteLine("6. Створити категорію та довідковий запис (S2)");
+    Console.WriteLine("7. Переглянути всі довідкові категорії (S3)");
     Console.WriteLine("0. Вихід");
     Console.Write("Оберіть дію: ");
 
@@ -46,6 +47,10 @@ while (true)
     else if (choice == "6")
     {
         await PublishCategoryWithReferenceAsync(api);
+    }
+    else if (choice == "7")
+    {
+        await ShowAllCategoriesAsync(api);
     }
     else
     {
@@ -289,6 +294,41 @@ static async Task PublishCategoryWithReferenceAsync(IStudHelperApiFacade api)
         else
         {
             Console.WriteLine($"\n[ВІДМОВА {response.StatusCode}] {response.Error?.Message ?? "Операцію відхилено."}");
+        }
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"\nНе вдалося з'єднатися з сервером: {ex.Message}");
+    }
+}
+
+static async Task ShowAllCategoriesAsync(IStudHelperApiFacade api)
+{
+    try
+    {
+        var response = await api.GetAllCategoriesAsync();
+
+        if (response.IsSuccess)
+        {
+            var categories = response.Data ?? [];
+            Console.WriteLine($"\nУсього категорій у довіднику: {categories.Count}");
+            Console.WriteLine(new string('-', 50));
+
+            if (categories.Count == 0)
+            {
+                Console.WriteLine("Список категорій порожній.");
+                return;
+            }
+
+            foreach (var category in categories)
+            {
+                Console.WriteLine($"  #{category.Id} — {category.Title}");
+            }
+            Console.WriteLine(new string('-', 50));
+        }
+        else
+        {
+            Console.WriteLine($"\n[Помилка {response.StatusCode}] {response.Error?.Code ?? "API_ERROR"}: {response.Error?.Message ?? "Не вдалося отримати список категорій."}");
         }
     }
     catch (Exception ex)
