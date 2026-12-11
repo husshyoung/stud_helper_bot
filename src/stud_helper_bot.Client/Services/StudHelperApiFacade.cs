@@ -7,6 +7,7 @@ namespace stud_helper_bot.Client.Services;
 public interface IStudHelperApiFacade
 {
   Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken ct = default);
+  Task<ApiResponse<IReadOnlyList<CategoryDto>>> GetAllCategoriesAsync(CancellationToken ct = default);
   Task<ApiResponse<IReadOnlyList<ReferenceInfoDto>>> GetCategoryInfoAsync(int categoryId, CancellationToken ct = default);
   Task<ApiResponse<IReadOnlyList<ReferenceInfoDto>>> SearchContactsAsync(string keyword, CancellationToken ct = default);
   Task<ApiResponse<QuestionDto>> CreateQuestionAsync(CreateQuestionRequestDto request, CancellationToken ct = default);
@@ -33,6 +34,12 @@ public sealed class StudHelperApiFacade : IStudHelperApiFacade
   {
     var categories = await _httpClient.GetFromJsonAsync<List<CategoryDto>>("/api/categories", JsonOptions, ct);
     return categories ?? [];
+  }
+
+  public async Task<ApiResponse<IReadOnlyList<CategoryDto>>> GetAllCategoriesAsync(CancellationToken ct = default)
+  {
+    using var response = await _httpClient.GetAsync("/api/categories", ct);
+    return await ReadListResponseAsync<CategoryDto>(response, ct);
   }
 
   public async Task<ApiResponse<IReadOnlyList<ReferenceInfoDto>>> GetCategoryInfoAsync(int categoryId, CancellationToken ct = default)
