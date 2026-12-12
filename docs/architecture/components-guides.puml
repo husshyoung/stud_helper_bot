@@ -1,0 +1,31 @@
+@startuml
+skinparam componentStyle uml2
+left to right direction
+
+package "Клієнтський рівень (stud_helper_bot.Client)" {
+  component [Program.cs\n(Console Client)] as Client
+  component [StudHelperApiFacade] as Facade
+  interface "IStudHelperApiFacade" as IFacade
+}
+
+package "Серверний рівень (stud_helper_bot.Api)" {
+  component [Minimal API Endpoints\n(Program.cs)] as ApiEndpoints
+  interface "HTTP REST API\n(/api/contacts, /api/categories)" as IRestApi
+  component [ContactSearchService &\nReferenceService] as SearchService
+  component [SqliteReferenceRepository] as Repo
+  interface "IReferenceRepository" as IRepo
+  component [AppDbContext\n(EF Core)] as DbContext
+}
+
+database "SQLite\n(stud_helper.db)" as Db
+
+Client --( IFacade : використовує
+Facade -0- IFacade : реалізує
+Facade --( IRestApi : HTTP GET / JSON
+ApiEndpoints -0- IRestApi : надає
+ApiEndpoints ..> SearchService : викликає пошук
+SearchService --( IRepo : звертається до сховища
+Repo -0- IRepo : реалізує
+Repo ..> DbContext : LINQ-запити
+DbContext ..> Db : SQLite SQL
+@enduml
