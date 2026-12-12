@@ -105,4 +105,4 @@ app.MapPost("/api/categories/publish", async (
     return Results.Created($"/api/categories/{result.CategoryId}/info", result);
 });
 
-app.Run();
+await app.RunAsync();
