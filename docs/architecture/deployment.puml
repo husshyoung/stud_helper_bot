@@ -1,0 +1,25 @@
+@startuml
+skinparam nodeStyle rectangle
+top to bottom direction
+
+node "Робоча станція (Windows 10/11 x64)" <<device>> as Host {
+
+  node "Середовище виконання .NET 10.0 Runtime\n(C:\\deploy\\stud_helper_bot_2.1.0\\client\\)" <<executionEnvironment>> as ClientEnv {
+    artifact "stud_helper_bot.Client.dll\n(Telegram Bot Client)" as ClientApp
+  }
+
+  node "Середовище виконання ASP.NET Core 10.0\n(C:\\deploy\\stud_helper_bot_2.1.0\\api\\)" <<executionEnvironment>> as ServerEnv {
+    artifact "stud_helper_bot.Api.dll\n(Minimal REST API)" as ServerApp
+  }
+
+  node "Ізольоване сховище даних\n(C:\\deploy\\stud_helper_bot_data\\)" <<executionEnvironment>> as DataEnv {
+    artifact "stud_helper.db\n(SQLite Database)" as SqliteDb
+  }
+}
+
+node "Зовнішній сервіс Telegram\n(api.telegram.org)" <<device>> as TelegramCloud
+
+TelegramCloud -- ClientEnv : HTTPS (Bot API / Long Polling)
+ClientEnv -- ServerEnv : HTTP REST / JSON\n(http://localhost:5099)
+ServerEnv -- DataEnv : EF Core / SQLite\n(Data Source=...\\stud_helper.db)
+@enduml
