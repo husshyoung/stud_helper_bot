@@ -3,3 +3,6 @@
 2026-12-11T23:55:00Z,BUG-01,Пошук довідкових записів не враховує зайві пробіли та регістр,In Progress,In Progress,Oleksii,Додано стиснення повторюваних пробілів у SearchReferenceInfos та правила Канбану
 2026-12-12T00:05:00Z,BUG-01,Пошук довідкових записів не враховує зайві пробіли та регістр,In Progress,Review,Ivan,Відкрито PR; перевірка коду та зелених тестів
 2026-12-12T00:15:00Z,BUG-01,Пошук довідкових записів не враховує зайві пробіли та регістр,Review,Done,Oleksii,PR злито в main; зафіксовано покриття коду; створено тег v2.1.0-rc.1
+2026-12-12T17:10:00Z,SONAR-01,Усунення зауваження статичного аналізу S6966 (Await RunAsync instead),Todo,In Progress,Oleksii,Створено задачу за результатами первинного сканування v2.1.0-rc.1
+2026-12-12T17:20:00Z,SONAR-01,Усунення зауваження статичного аналізу S6966 (Await RunAsync instead),In Progress,Review,Mykyta,Виправлено Program.cs у гілці fix/sonar-issue; повторний аналіз підтвердив статус Fixed
+2026-12-12T17:30:00Z,SONAR-01,Усунення зауваження статичного аналізу S6966 (Await RunAsync instead),Review,Done,Oleksii,PR злито в main; оновлено static-results.md та profile.md
