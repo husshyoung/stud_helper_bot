@@ -42,3 +42,29 @@ cd C:\deploy\stud_helper_bot_2.1.0\api
 $env:ASPNETCORE_URLS = "http://localhost:5099"
 $env:ConnectionStrings__DefaultConnection = "Data Source=C:\deploy\stud_helper_bot_data\stud_helper.db"
 dotnet stud_helper_bot.Api.dll
+```
+## 4. Результати перевірки розгортання та сумісності (Release Verification)
+
+**Виконавець перевірки:** Антюшко Микита  
+**Середовище:** Windows 10/11 (PowerShell), .NET 10, SQLite  
+**Перевірений артефакт:** `stud_helper_bot-2.1.0.zip`  
+**SHA-256:** `E38C1F1E098CA6EFB5B7F42298BB4BB4638B3A9433495ABBA7C6AF25FE9CBF5D`  
+**Базовий коміт:** `4c9d04203c0296bd8337a5f925b513bbbbb6fa81`
+
+### 4.1. Перевірка артефакту, міграцій та запуску (`v2.1.0`)
+- Контрольна сума `SHA-256` архіву `stud_helper_bot-2.1.0.zip` збігається з еталонним значенням із релізної документації.
+- Під час запуску `stud_helper_bot.Api.exe` застосовано міграції EF Core (`InitialCreate`, `AddAuthorTelegramIdToReferenceInfo`) до локальної БД SQLite (`Data\stud_helper.db`).
+- При запуску API на порту `5099` (`.\stud_helper_bot.Api.exe --urls "http://localhost:5099"`) та передачі токена через `$env:Telegram__Token` клієнт `stud_helper_bot.Client.exe` підключається до API та обробляє запити в Telegram (`@kpi_stud_helper_bot`).
+
+### 4.2. Збереження даних після перезапуску
+- Після роботи з ботом і перезапуску `stud_helper_bot.Api.exe` повторна міграція не виконується, а збережені дані в БД залишаються доступними.
+
+### 4.3. Перевірка сумісності при відкаті (`Rollback` на `v2.0.0`)
+- Перед відкатом зроблено резервну копію БД (`release_test_backup_before_rollback.db`).
+- Попередня версія `v2.0.0` (тег `v2.0.0`, коміт `2f1ee30`) запускається проти БД з `v2.1.0` без помилок схеми (колонка `AuthorTelegramId` не заважає читанню існуючих даних).
+
+### 4.4. Виявлені зауваження під час перевірки
+1. **Порт запуску API:** без `--urls "http://localhost:5099"` API стартує на `http://localhost:5000`, тоді як клієнт у `v2.1.0` звертається до `http://localhost:5099`.
+2. **Черга оновлень Telegram:** на спільному тестовому токені в черзі можуть залишатися старі події (зокрема `403 Forbidden: bot was blocked by the user`), тому перед тестом корисно очищати їх через `deleteWebhook?drop_pending_updates=true`.
+
+**Висновок:** Реліз `v2.1.0` перевірено, критичних проблем не виявлено — збірка готова до фіксації релізного тегу `v2.1.0`.
